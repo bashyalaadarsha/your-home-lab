@@ -2,6 +2,11 @@
 
 **Your Home Lab** is a private, decentralized, multi-device Android home-lab and family networking platform. It enables trusted family members to connect their Android devices over local Wi-Fi or mobile hotspot, contribute storage, share files, communicate privately, and monitor participating devices without depending on a mandatory centralized cloud server.
 
+## Download APK
+
+- **[Download Latest Debug APK](https://github.com/bashyalaadarsha/your-home-lab/releases/tag/v1.0.0-debug)** (built and attached automatically by GitHub Actions)
+- Enable **Install unknown apps** on your Android device (Android 8.0+) to install.
+
 ## Table of Contents
 
 1. [Overview & Purpose](#overview--purpose)
