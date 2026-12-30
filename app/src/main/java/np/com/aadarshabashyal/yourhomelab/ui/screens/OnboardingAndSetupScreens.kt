@@ -309,7 +309,7 @@ fun PairingScreen(
                 minLines = 3
             )
             OutlinedButton(
-                onClick = { /* Validated via PairingSecurityManager */ },
+                onClick = { viewModel.joinNetworkFromPayload(joinTokenInput, "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}") },
                 enabled = joinTokenInput.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {

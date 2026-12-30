@@ -346,4 +346,112 @@ class HomeLabViewModel @Inject constructor(
             preferencesRepository.updateNotificationPreferences(devices, transfers, messages, storage)
         }
     }
+
+    fun renameFile(fileId: String, newName: String) {
+        if (newName.isBlank()) return
+        viewModelScope.launch {
+            fileStorageDao.renameFile(fileId, newName.trim(), System.currentTimeMillis())
+            _statusMessage.value = "Renamed file to '${newName.trim()}'."
+        }
+    }
+
+    fun downloadAndSaveFile(fileId: String, destinationUri: Uri) {
+        viewModelScope.launch {
+            when (val result = storageEngine.reconstructFile(fileId)) {
+                is AppResult.Success -> {
+                    runCatching {
+                        context.contentResolver.openOutputStream(destinationUri)?.use { out ->
+                            out.write(result.data)
+                        } ?: error("Cannot open destination")
+                    }.onSuccess {
+                        _statusMessage.value = "File decrypted, verified, and saved."
+                    }.onFailure {
+                        _statusMessage.value = "Failed to save file: ${it.message}"
+                    }
+                }
+                is AppResult.Error -> _statusMessage.value = result.message
+            }
+        }
+    }
+
+    fun joinNetworkFromPayload(payloadJson: String, deviceName: String) {
+        viewModelScope.launch {
+            runCatching {
+                val payload = Json.decodeFromString<PairingPayload>(payloadJson.trim())
+                if (System.currentTimeMillis() > payload.expiresAt) {
+                    _statusMessage.value = "Pairing token expired."
+                    return@launch
+                }
+                val now = System.currentTimeMillis()
+                val localNodeId = UUID.randomUUID().toString()
+                val keyPair = cryptoManager.generateEcdhKeyPair()
+                val pubKeyBase64 = Base64.getEncoder().encodeToString(keyPair.public.encoded)
+
+                preferencesRepository.setLocalNodeIdentity(localNodeId, deviceName)
+                preferencesRepository.setOnboardingCompleted(true)
+
+                networkDao.upsertNetwork(
+                    NetworkIdentityEntity(
+                        networkId = payload.networkId,
+                        networkName = payload.networkName,
+                        createdAt = now,
+                        coordinatorNodeId = payload.coordinatorNodeId,
+                        backupCoordinatorNodeId = localNodeId,
+                        defaultReplicationFactor = 2,
+                        isLocalOnly = true
+                    )
+                )
+                deviceNodeDao.upsertNode(
+                    DeviceNodeEntity(
+                        nodeId = localNodeId,
+                        displayName = deviceName.ifBlank { "${Build.MANUFACTURER} ${Build.MODEL}" },
+                        deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
+                        androidVersion = "Android ${Build.VERSION.RELEASE}",
+                        role = NodeRole.BACKUP_COORDINATOR.name,
+                        status = NodeStatus.ONLINE.name,
+                        ipAddress = "127.0.0.1",
+                        port = NetworkConstants.DEFAULT_PORT,
+                        publicKeyBase64 = pubKeyBase64,
+                        contributedStorageBytes = 5L * 1024L * 1024L * 1024L,
+                        usedStorageBytes = 0L,
+                        reservedSpaceBytes = 512L * 1024L * 1024L,
+                        connectivityType = ConnectivityType.LOCAL_WIFI.name,
+                        lastSeenAt = now,
+                        joinedAt = now,
+                        isLocalDevice = true
+                    )
+                )
+                nsdDiscoveryManager.registerService(localNodeId)
+                nsdDiscoveryManager.startDiscovery()
+                _statusMessage.value = "Joined '${payload.networkName}'."
+            }.onFailure {
+                _statusMessage.value = "Invalid pairing payload."
+            }
+        }
+    }
+
+    fun removeNodeSafely(nodeId: String) {
+        viewModelScope.launch {
+            if (!storageEngine.canSafelyRemoveNode(nodeId)) {
+                _statusMessage.value = "Cannot remove node: it holds the only replica of some file chunks."
+                return@launch
+            }
+            fileStorageDao.deletePlacementsOnNode(nodeId)
+            deviceNodeDao.deleteNode(nodeId)
+            _statusMessage.value = "Node safely removed."
+        }
+    }
+
+    fun updateTransferStatus(transferId: String, status: TransferStatus) {
+        viewModelScope.launch {
+            transferDao.updateTransferProgress(transferId, status.name, 0L, System.currentTimeMillis())
+        }
+    }
+
+    fun clearFinishedTransfers() {
+        viewModelScope.launch {
+            transferDao.clearFinishedTransfers()
+            _statusMessage.value = "Cleared finished transfers."
+        }
+    }
 }
