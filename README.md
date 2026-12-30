@@ -4,7 +4,7 @@
 
 ## Download APK
 
-- **[Download Latest Debug APK](https://github.com/bashyalaadarsha/your-home-lab/releases/tag/v1.0.0-debug)** (built and attached automatically by GitHub Actions)
+- **[Download YourHomeLab-debug.apk (Direct Download)](https://github.com/bashyalaadarsha/your-home-lab/raw/main/releases/YourHomeLab-debug.apk)** (18 MB, SHA-256: `3ac2961c5876753bf9d09e236796750768680ca4817073b98b5205d6620fb6aa`)
 - Enable **Install unknown apps** on your Android device (Android 8.0+) to install.
 
 ## Table of Contents
