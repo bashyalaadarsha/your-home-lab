@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +25,7 @@ fun SplashScreen(
     onNavigateToDashboard: () -> Unit
 ) {
     LaunchedEffect(onboardingCompleted, hasNetwork) {
-        delay(600)
+        delay(1200)
         when {
             !onboardingCompleted -> onNavigateToOnboarding()
             !hasNetwork -> onNavigateToSetup()
@@ -32,22 +33,49 @@ fun SplashScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(
-                imageVector = Icons.Outlined.Hub,
-                contentDescription = "Your Home Lab",
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text("Your Home Lab", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(
-                "Private, decentralized family network",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.primary
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(32.dp)
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.15f),
+                    modifier = Modifier.size(96.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Hub,
+                            contentDescription = "Your Home Lab",
+                            modifier = Modifier.size(56.dp),
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
+                }
+                Text(
+                    "Your Home Lab",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Text(
+                    "Private, decentralized family network",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    strokeWidth = 2.5.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
         }
     }
 }
@@ -56,6 +84,22 @@ fun SplashScreen(
 fun OnboardingScreen(
     onContinue: () -> Unit
 ) {
+    val permissionsToRequest = remember {
+        buildList {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                add(android.Manifest.permission.POST_NOTIFICATIONS)
+                add(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+            }
+        }.toTypedArray()
+    }
+    var permissionsRequested by remember { mutableStateOf(false) }
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        permissionsRequested = true
+        onContinue()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -79,22 +123,35 @@ fun OnboardingScreen(
                 description = "Contribute spare storage from each phone. Files are chunked, AES-256-GCM encrypted, and replicated across trusted devices."
             )
             OnboardingFeatureRow(
-                icon = Icons.Outlined.Chat,
+                icon = Icons.AutoMirrored.Outlined.Chat,
                 title = "Private Family Messaging",
                 description = "End-to-end encrypted 1:1 and group messaging with offline queuing when devices are away from home Wi-Fi."
             )
             OnboardingFeatureRow(
                 icon = Icons.Outlined.VerifiedUser,
-                title = "Permissions Only When Needed",
-                description = "We only request Nearby Wi-Fi, Notifications, or File Picker access when you use those specific features."
+                title = "Permissions: Notifications & Nearby Wi-Fi",
+                description = "Notifications alert you about incoming files and messages. Nearby Wi-Fi discovers family devices on your local network."
             )
         }
 
-        Button(
-            onClick = onContinue,
-            modifier = Modifier.fillMaxWidth().padding(top = 24.dp)
-        ) {
-            Text("Get Started")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 24.dp)) {
+            Button(
+                onClick = {
+                    if (permissionsToRequest.isNotEmpty() && !permissionsRequested) {
+                        permissionLauncher.launch(permissionsToRequest)
+                    } else {
+                        onContinue()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (permissionsToRequest.isNotEmpty()) "Allow Permissions & Continue" else "Get Started")
+            }
+            if (permissionsToRequest.isNotEmpty()) {
+                TextButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
+                    Text("Skip for Now")
+                }
+            }
         }
     }
 }

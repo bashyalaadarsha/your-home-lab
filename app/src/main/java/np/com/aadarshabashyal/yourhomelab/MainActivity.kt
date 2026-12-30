@@ -6,15 +6,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dagger.hilt.android.AndroidEntryPoint
@@ -50,8 +55,47 @@ class MainActivity : ComponentActivity() {
 
             HomeLabTheme(darkTheme = darkTheme) {
                 val navController = rememberNavController()
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = navBackStackEntry?.destination?.route
+                val bottomBarRoutes = setOf(
+                    NavRoute.Dashboard.route,
+                    NavRoute.Files.route,
+                    NavRoute.Messaging.route,
+                    NavRoute.Devices.route,
+                    NavRoute.GeneralSettings.route
+                )
+
                 Scaffold(
-                    snackbarHost = { SnackbarHost(snackbarHostState) }
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    bottomBar = {
+                        if (currentRoute in bottomBarRoutes) {
+                            NavigationBar {
+                                val items = listOf(
+                                    Triple(NavRoute.Dashboard.route, "Home", Icons.Outlined.Home),
+                                    Triple(NavRoute.Files.route, "Files", Icons.Outlined.Folder),
+                                    Triple(NavRoute.Messaging.route, "Chat", Icons.AutoMirrored.Outlined.Chat),
+                                    Triple(NavRoute.Devices.route, "Nodes", Icons.Outlined.Devices),
+                                    Triple(NavRoute.GeneralSettings.route, "Settings", Icons.Outlined.Settings)
+                                )
+                                items.forEach { (route, label, icon) ->
+                                    NavigationBarItem(
+                                        selected = currentRoute == route,
+                                        onClick = {
+                                            if (currentRoute != route) {
+                                                navController.navigate(route) {
+                                                    popUpTo(NavRoute.Dashboard.route) { saveState = true }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            }
+                                        },
+                                        icon = { Icon(icon, contentDescription = label) },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 ) { innerPadding ->
                     NavHost(
                         navController = navController,
